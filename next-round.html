@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Next Round — BroBrawl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16141F;
+    --panel:#211D2E;
+    --panel-2:#2B2640;
+    --coral:#FF5C4D;
+    --gold:#FFB627;
+    --teal:#2FD3C7;
+    --paper:#F5EFE4;
+    --paper-dim: #B9B2C4;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Space Grotesk', sans-serif;
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  ::selection{ background:var(--coral); color:var(--ink); }
+
+  h1,h2,h3, .display{
+    font-family:'Anton', sans-serif;
+    font-weight:400;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    line-height:0.95;
+  }
+
+  .mono{
+    font-family:'JetBrains Mono', monospace;
+  }
+
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.75rem;
+    letter-spacing:0.25em;
+    text-transform:uppercase;
+    color:var(--gold);
+    display:flex;
+    align-items:center;
+    gap:0.6em;
+    margin-bottom:1.2rem;
+  }
+  .eyebrow::before{
+    content:"";
+    width:28px;
+    height:2px;
+    background:var(--gold);
+    display:inline-block;
+  }
+
+  a{ color:inherit; }
+
+  /* ---------- HUD combo counter ---------- */
+  #combo-hud{
+    position:fixed;
+    top:20px;
+    right:20px;
+    z-index:500;
+    background:rgba(22,20,31,0.85);
+    border:2px solid var(--coral);
+    border-radius:8px;
+    padding:8px 16px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.8rem;
+    letter-spacing:0.15em;
+    box-shadow: 0 0 20px rgba(255,92,77,0.25);
+    backdrop-filter: blur(6px);
+    transition: transform 0.15s ease;
+  }
+  #combo-hud .combo-num{
+    font-family:'Anton', sans-serif;
+    font-size:1.4rem;
+    color:var(--gold);
+    margin-left:6px;
+  }
+  #combo-hud.pulse{ transform:scale(1.12); }
+
+  /* ---------- NAV ---------- */
+  nav{
+    position:fixed;
+    top:0; left:0; right:0;
+    z-index:400;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:22px 5vw;
+    mix-blend-mode:normal;
+  }
+  .logo{
+    font-family:'Anton', sans-serif;
+    font-size:1.1rem;
+    letter-spacing:0.05em;
+  }
+  .logo span{ color:var(--coral); }
+
+  .nav-links{
+    display:flex;
+    gap:8px;
+  }
+  .nav-links button{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--paper-dim);
+    background:none;
+    border:none;
+    padding:8px 14px;
+    cursor:pointer;
+    border-radius:100px;
+    transition: color 0.2s ease, background 0.2s ease;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  .nav-links button:hover{
+    color:var(--paper);
+    background:rgba(245,239,228,0.08);
+  }
+  @media (max-width:700px){
+    .nav-links{ display:none; }
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    text-align:center;
+    padding:120px 6vw 80px;
+    overflow:hidden;
+  }
+
+  .hero-burst{
+    position:absolute;
+    top:50%; left:50%;
+    width:1400px; height:1400px;
+    transform:translate(-50%,-50%);
+    background:
+      repeating-conic-gradient(from 0deg, rgba(255,92,77,0.13) 0deg 6deg, transparent 6deg 12deg);
+    border-radius:50%;
+    animation: spin 60s linear infinite;
+    z-index:0;
+  }
+  @keyframes spin{ to{ transform:translate(-50%,-50%) rotate(360deg);} }
+
+  .halftone{
+    position:absolute;
+    inset:0;
+    background-image: radial-gradient(circle, rgba(245,239,228,0.06) 1.5px, transparent 1.5px);
+    background-size: 18px 18px;
+    z-index:0;
+    pointer-events:none;
+  }
+
+  .hero-content{ position:relative; z-index:2; max-width:900px; }
+
+  .hero-fighter{
+    position:absolute;
+    right:6vw; bottom:0;
+    height:min(58vh, 480px);
+    z-index:1;
+    animation: idle-bob 2.4s ease-in-out infinite;
+    filter: drop-shadow(0 20px 30px rgba(0,0,0,0.5));
+    image-rendering: pixelated;
+  }
+  @keyframes idle-bob{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(-14px); }
+  }
+  @media (max-width: 960px){
+    .hero-fighter{ display:none; }
+  }
+
+  .hero h1{
+    font-size:clamp(4rem, 14vw, 9.5rem);
+    color:var(--paper);
+    text-shadow: 6px 6px 0 var(--coral), 12px 12px 0 rgba(47,211,199,0.35);
+  }
+
+  .hero .tagline{
+    font-size:clamp(1.1rem, 2.4vw, 1.5rem);
+    color:var(--paper-dim);
+    max-width:640px;
+    margin: 1.8rem auto 2.6rem;
+  }
+
+  .studio-tag{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.85rem;
+    letter-spacing:0.2em;
+    color:var(--teal);
+    margin-bottom:1.2rem;
+  }
+
+  .btn-row{
+    display:flex;
+    gap:18px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .btn{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:600;
+    font-size:0.85rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    padding:16px 30px;
+    border-radius:4px;
+    text-decoration:none;
+    display:inline-block;
+    transition: transform 0.2s cubic-bezier(.2,.9,.3,1.4), box-shadow 0.2s ease;
+    cursor:pointer;
+    border:2px solid transparent;
+    background:none;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  .btn-primary{
+    background:var(--coral);
+    color:var(--ink);
+  }
+  .btn-primary:hover{
+    transform:translate(-2px,-4px);
+    box-shadow: 6px 8px 0 rgba(255,182,39,0.9);
+  }
+  .btn-ghost{
+    border-color:var(--paper-dim);
+    color:var(--paper);
+  }
+  .btn-ghost:hover{
+    border-color:var(--teal);
+    color:var(--teal);
+    transform:translate(-2px,-4px);
+  }
+
+  .scroll-cue{
+    position:absolute;
+    bottom:36px; left:50%;
+    transform:translateX(-50%);
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.7rem;
+    letter-spacing:0.3em;
+    color:var(--paper-dim);
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+  }
+  .scroll-cue .line{
+    width:1px; height:36px;
+    background:linear-gradient(var(--paper-dim), transparent);
+    animation: drop 1.6s ease-in-out infinite;
+  }
+  @keyframes drop{ 0%{opacity:0; transform:translateY(-6px);} 40%{opacity:1;} 100%{opacity:0; transform:translateY(14px);} }
+
+  /* ---------- SECTION SKELETON ---------- */
+  section{
+    position:relative;
+    padding:120px 6vw;
+    max-width:1280px;
+    margin:0 auto;
+  }
+
+  .divider{
+    height:70px;
+    position:relative;
+    overflow:hidden;
+    background:var(--panel-2);
+  }
+  .divider::before{
+    content:"";
+    position:absolute;
+    inset:-2px -10vw;
+    background:var(--ink);
+    transform:skewY(-2.2deg);
+  }
+
+  .reveal{
+    opacity:0;
+    transform:translateY(40px);
+    transition: opacity 0.8s cubic-bezier(.2,.7,.3,1), transform 0.8s cubic-bezier(.2,.7,.3,1);
+  }
+  .reveal.is-visible{ opacity:1; transform:translateY(0); }
+  .reveal.delay-1{ transition-delay:0.1s; }
+  .reveal.delay-2{ transition-delay:0.2s; }
+  .reveal.delay-3{ transition-delay:0.3s; }
+  .reveal.delay-4{ transition-delay:0.4s; }
+
+  /* ---------- ABOUT ---------- */
+  .about{ background:var(--ink); }
+  .about-grid{
+    display:grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap:60px;
+    align-items:center;
+  }
+  .about h2{
+    font-size:clamp(2.4rem, 5vw, 3.6rem);
+    margin-bottom:1.4rem;
+  }
+  .about p{
+    color:var(--paper-dim);
+    font-size:1.05rem;
+    line-height:1.7;
+    max-width:52ch;
+  }
+  .about p + p{ margin-top:1rem; }
+
+  .stat-panel{
+    background:var(--panel);
+    border-radius:10px;
+    padding:34px;
+    border:1px solid rgba(245,239,228,0.08);
+  }
+  .stat-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:16px 0;
+    border-bottom:1px solid rgba(245,239,228,0.08);
+  }
+  .stat-row:last-child{ border-bottom:none; }
+  .stat-num{
+    font-family:'Anton', sans-serif;
+    font-size:2.2rem;
+    color:var(--coral);
+  }
+  .stat-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.75rem;
+    letter-spacing:0.1em;
+    color:var(--paper-dim);
+    text-transform:uppercase;
+  }
+
+  /* ---------- ROSTER / CHARACTER SELECT ---------- */
+  .roster{ background:var(--panel-2); }
+  .roster h2{ font-size:clamp(2.4rem, 5vw, 3.6rem); margin-bottom:0.6rem; }
+  .roster > .eyebrow{ margin-top:0; }
+  .roster-sub{ color:var(--paper-dim); max-width:56ch; margin-bottom:3rem; font-size:1.02rem; }
+
+  .roster-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap:20px;
+  }
+  .fighter-card{
+    background:var(--panel);
+    border-radius:10px;
+    padding:22px 18px 26px;
+    position:relative;
+    overflow:hidden;
+    border:2px solid transparent;
+    transition: transform 0.25s cubic-bezier(.2,.8,.3,1.3), border-color 0.25s ease;
+    cursor:pointer;
+  }
+  .fighter-card:hover{
+    transform:translateY(-10px) rotate(-1deg);
+    border-color: var(--fighter-color, var(--coral));
+  }
+  .fighter-portrait{
+    width:100%;
+    aspect-ratio:1/1;
+    border-radius:8px;
+    margin-bottom:16px;
+    background: linear-gradient(145deg, var(--fighter-color, var(--coral)) 0%, var(--ink) 130%);
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .fighter-portrait::after{
+    content: attr(data-initial);
+    font-family:'Anton', sans-serif;
+    font-size:3.4rem;
+    color:rgba(22,20,31,0.35);
+  }
+  .fighter-portrait img{
+    width:100%; height:100%;
+    object-fit:contain;
+    image-rendering:pixelated;
+    padding:10px;
+  }
+  .fighter-card.locked{ opacity:0.55; }
+  .fighter-card.locked:hover{ transform:none; border-color:transparent; opacity:0.7; }
+  .fighter-card.locked .fighter-portrait::after{ content:"?"; }
+  .lock-tag{
+    position:absolute;
+    top:14px; right:14px;
+    background:rgba(22,20,31,0.75);
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.62rem;
+    letter-spacing:0.08em;
+    padding:4px 9px;
+    border-radius:4px;
+    color:var(--paper-dim);
+    z-index:2;
+  }
+  .launch-tag{
+    position:absolute;
+    top:14px; right:14px;
+    background:var(--teal);
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.62rem;
+    letter-spacing:0.08em;
+    padding:4px 9px;
+    border-radius:4px;
+    color:var(--ink);
+    z-index:2;
+    font-weight:600;
+  }
+  .fighter-name{
+    font-family:'Anton', sans-serif;
+    font-size:1.2rem;
+    text-transform:uppercase;
+    margin-bottom:4px;
+  }
+  .fighter-tag{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    color:var(--paper-dim);
+    letter-spacing:0.05em;
+  }
+
+  /* ---------- ARENAS ---------- */
+  .arenas{ background:var(--ink); }
+  .arenas h2{ font-size:clamp(2.4rem, 5vw, 3.6rem); margin-bottom:0.6rem; }
+  .arenas-sub{ color:var(--paper-dim); max-width:56ch; margin-bottom:3rem; font-size:1.02rem;}
+
+  .arena-grid{
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap:24px;
+  }
+  .arena-card{
+    border-radius:12px;
+    height:280px;
+    position:relative;
+    overflow:hidden;
+    display:flex;
+    align-items:flex-end;
+    padding:24px;
+  }
+  .arena-card .arena-bg{
+    position:absolute; inset:0;
+    transition: transform 0.6s ease;
+  }
+  .arena-card:hover .arena-bg{ transform:scale(1.08); }
+  .arena-card::before{
+    content:"";
+    position:absolute; inset:0;
+    background: linear-gradient(to top, rgba(22,20,31,0.9), transparent 60%);
+    z-index:1;
+  }
+  .arena-label{
+    position:relative; z-index:2;
+  }
+  .arena-name{
+    font-family:'Anton', sans-serif;
+    font-size:1.5rem;
+    text-transform:uppercase;
+  }
+  .arena-desc{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.75rem;
+    color:var(--paper-dim);
+    margin-top:4px;
+  }
+
+  .arena-1 .arena-bg{ background: none center/cover; }
+  .arena-card.soon{ display:flex; align-items:center; justify-content:center; background:var(--panel); }
+  .arena-card.soon::before{ display:none; }
+  .arena-card.soon .arena-label{ text-align:center; }
+  .arena-card.soon .arena-name{ font-size:1.05rem; color:var(--paper-dim); }
+
+  /* ---------- PROGRESSION / RANKED ---------- */
+  .progression{ background:var(--panel-2); }
+  .progression-grid{
+    display:grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap:60px;
+    align-items:center;
+  }
+  .progression h2{ font-size:clamp(2.4rem, 5vw, 3.6rem); margin-bottom:1.2rem; }
+  .progression p{ color:var(--paper-dim); line-height:1.7; font-size:1.02rem; max-width:50ch; }
+
+  .ladder{ display:flex; flex-direction:column; gap:18px; }
+  .rank-row{ display:flex; align-items:center; gap:16px; }
+  .rank-name{
+    width:120px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.8rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    flex-shrink:0;
+  }
+  .rank-bar-track{
+    flex:1;
+    height:14px;
+    background:var(--panel);
+    border-radius:7px;
+    overflow:hidden;
+  }
+  .rank-bar-fill{
+    height:100%;
+    width:0%;
+    border-radius:7px;
+    transition: width 1.2s cubic-bezier(.2,.7,.2,1);
+  }
+  .rank-row[data-rank="bronze"] .rank-bar-fill{ background:#CD7F32; }
+  .rank-row[data-rank="silver"] .rank-bar-fill{ background:#C0C0C0; }
+  .rank-row[data-rank="gold"] .rank-bar-fill{ background:#D4AF37; }
+  .rank-row[data-rank="platinum"] .rank-bar-fill{ background:#E5E4E2; }
+  .ladder.is-visible .rank-row[data-rank="bronze"] .rank-bar-fill{ width:100%; }
+  .ladder.is-visible .rank-row[data-rank="silver"] .rank-bar-fill{ width:75%; }
+  .ladder.is-visible .rank-row[data-rank="gold"] .rank-bar-fill{ width:50%; }
+  .ladder.is-visible .rank-row[data-rank="platinum"] .rank-bar-fill{ width:25%; }
+
+  /* ---------- WHO WE ARE ---------- */
+  .who-we-are{ background:var(--panel); }
+  .who-we-are-inner{
+    max-width:760px;
+    margin:0 auto;
+    text-align:center;
+  }
+  .who-we-are h2{
+    font-size:clamp(2.2rem, 5vw, 3.4rem);
+    margin-bottom:2.2rem;
+  }
+  .who-we-are p{
+    color:var(--paper-dim);
+    font-size:1.08rem;
+    line-height:1.8;
+    text-align:left;
+    max-width:64ch;
+    margin:0 auto 1.6rem;
+  }
+  .who-we-are p:last-of-type{ margin-bottom:0; }
+  .who-we-are p strong{ color:var(--paper); font-weight:600; }
+
+  /* ---------- STUDIO ---------- */
+  .studio{ background:var(--ink); text-align:center; }
+  .studio h2{ font-size:clamp(2.2rem, 5vw, 3.2rem); margin-bottom:1.2rem; }
+  .studio p{
+    color:var(--paper-dim);
+    max-width:60ch;
+    margin:0 auto;
+    font-size:1.05rem;
+    line-height:1.7;
+  }
+  .crew-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    margin-top:2rem;
+    padding:10px 20px;
+    border:1px solid rgba(245,239,228,0.15);
+    border-radius:100px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.75rem;
+    color:var(--paper-dim);
+    letter-spacing:0.08em;
+  }
+  .crew-badge .dot{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--teal);
+    box-shadow:0 0 8px var(--teal);
+  }
+
+  /* ---------- FOOTER / CONTACT ---------- */
+  footer{
+    background:var(--panel);
+    padding:80px 6vw 40px;
+    text-align:center;
+  }
+  footer h2{ font-size:clamp(2rem, 5vw, 3rem); margin-bottom:1rem; }
+  footer p{ color:var(--paper-dim); margin-bottom:2.4rem; }
+
+  .contact-grid{
+    display:flex;
+    justify-content:center;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:60px;
+  }
+  .contact-pill{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.85rem;
+    padding:14px 24px;
+    border-radius:100px;
+    border:1px solid rgba(245,239,228,0.15);
+    text-decoration:none;
+    color:var(--paper);
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    transition: border-color 0.2s ease, color 0.2s ease;
+    background:none;
+    cursor:pointer;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  .contact-pill:hover{ border-color:var(--coral); color:var(--coral); }
+  .contact-pill.soon{ opacity:0.5; cursor:default; }
+
+  .foot-bottom{
+    border-top:1px solid rgba(245,239,228,0.08);
+    padding-top:28px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    color:var(--paper-dim);
+    letter-spacing:0.05em;
+  }
+  .foot-bottom span{ color:var(--coral); }
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width:860px){
+    .about-grid, .progression-grid{ grid-template-columns:1fr; }
+    .arena-grid{ grid-template-columns:1fr; }
+    #combo-hud{ font-size:0.7rem; padding:6px 12px; top:14px; right:14px; }
+    #combo-hud .combo-num{ font-size:1.1rem; }
+    section{ padding:90px 6vw; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+    .reveal{ opacity:1; transform:none; }
+  }
+
+  :focus-visible{
+    outline:2px solid var(--teal);
+    outline-offset:3px;
+  }
+
+.nr-head{padding:150px 6vw 50px;max-width:1000px;margin:auto}
+.nr-head h1{font-size:clamp(3.5rem,11vw,7rem)}
+.nr-head p{color:var(--paper-dim);margin-top:1rem;max-width:52ch;line-height:1.6}
+.nr-list{max-width:1000px;margin:auto;padding:0 6vw 100px;list-style:none}
+.nr-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:24px;align-items:center;background:var(--panel);border-left:6px solid var(--c);padding:26px 28px;margin-bottom:12px}
+.nr-list h2{font-size:1.9rem;color:var(--c)}
+.nr-list p{color:var(--paper-dim);line-height:1.6}
+.nr-list span{font-size:.72rem;border:1px solid var(--paper-dim);border-radius:100px;padding:6px 12px;white-space:nowrap}
+.nav-links button[aria-current]{color:var(--ink);background:var(--gold)}
+@media(max-width:700px){
+nav{flex-direction:column;gap:10px;position:absolute}
+.nav-links{display:flex;flex-wrap:wrap;justify-content:center}
+.nr-list li{grid-template-columns:1fr;gap:10px}
+.nr-list span{justify-self:start}}
+.nr-list li li{display:list-item;background:none;border:0;padding:0;margin:4px 0 0}
+.nr-list ul{margin:10px 0 0 18px;color:var(--paper-dim);font-size:.9rem;line-height:1.5}
+.nr-list li li::marker{color:var(--c)}
+.nr-now{max-width:1000px;margin:-60px auto 90px;padding:0 6vw}
+.nr-now h2{font-size:2rem;margin-bottom:12px}
+.nr-now p{color:var(--paper-dim);line-height:1.6;max-width:65ch}
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">CREWCUT<span>.</span></div>
+  <div class="nav-links mono">
+    <button onclick="window.location.href='index.html'">Home</button>
+    <button onclick="window.location.href='index.html#roster'">Roster</button>
+    <button onclick="window.location.href='who-we-are.html'">Who We Are</button>
+    <button aria-current="page" onclick="window.location.href='next-round.html'">Next Round</button>
+    <button onclick="window.location.href='mailto:contact@crewcutgames.com'">Contact</button>
+  </div>
+</nav>
+<main>
+<header class="nr-head"><h1>Next Round</h1><p>Here’s what’s coming to BroBrawl. New ways to fight, team up and compete are on the way.</p></header>
+<ul class="nr-list">
+<li style="--c:var(--coral)"><h2>Drop-in items</h2><div><p>Items crash into the arena mid-fight. Grab one and unleash a special ability that can flip the whole match.</p><ul><li>Rocket Gloves: send rivals flying with one huge punch</li><li>Freeze Bomb: stop opponents cold, then line up your hit</li><li>Spring Boots: leap across the stage and strike from above</li><li>Shield Bubble: shrug off the next attack</li></ul></div><span class="mono">Coming soon</span></li>
+<li style="--c:var(--teal)"><h2>Ranked</h2><div><p>Competitive 1v1, 2v2 and Free-for-All. You can see the modes now, but you can’t ready up for them yet.</p><ul><li>All three ranked modes stay listed in the mode picker</li><li>Ready Up is locked in ranked until it opens</li></ul></div><span class="mono">Coming soon</span></li>
+<li style="--c:var(--gold)"><h2>Friends</h2><div><p>Add your friends and play together.</p><ul><li>Send friend requests to build your friends list</li><li>Jump into matches with the friends you’ve added</li></ul></div><span class="mono">Coming soon</span></li>
+<li style="--c:var(--coral)"><h2>Chat</h2><div><p>Talk with other players without leaving the game.</p><ul><li>Its own tab in the game’s sidebar</li><li>Shows a disabled panel until it’s ready</li></ul></div><span class="mono">Coming soon</span></li>
+<li style="--c:var(--teal)"><h2>Profile</h2><div><p>Your own page as a BroBrawl fighter.</p><ul><li>Its own tab in the game’s sidebar</li><li>Settings and sign out already work</li></ul></div><span class="mono">Coming soon</span></li>
+<li style="--c:var(--gold)"><h2>Bot difficulty</h2><div><p>Pick how tough your bots are. For now, every bot fights on Hard.</p><ul><li>The difficulty picker returns</li><li>Until then, practice is against Hard bots</li></ul></div><span class="mono">Coming soon</span></li>
+</ul>
+<section class="nr-now" style="padding-top:0;padding-bottom:0"><h2>Playable today</h2><p>You don’t have to wait to brawl. 2v2, Free-for-All, parties, bots, cross-play, projectiles, armor and lunge are all switched on.</p></section>
+</main>
+<footer>
+  <h2>Wanna throw hands?</h2>
+  <p>Follow along, ask questions, or just say hi.</p>
+  <div class="contact-grid">
+    <button class="contact-pill" onclick="window.location.href='mailto:contact@crewcutgames.com'">✉ contact@crewcutgames.com</button>
+    <span class="contact-pill soon">⌥ GitHub — coming soon</span>
+  </div>
+  <div class="foot-bottom">© 2026 CrewCut Games. BroBrawl is a work in progress. <span>Small crew. Big brawls.</span></div>
+</footer>
+</body>
+</html>
